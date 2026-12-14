@@ -1,0 +1,14 @@
+Redraw this image as a detailed, hand-drawn isometric pixel-art illustration, like a cozy city-builder game.
+
+Keep the exact layout. Every building, roof, street, square and tree must stay in exactly the same place, with the same size and outline. Do not add, remove, move or merge anything. Keep the same camera angle and framing.
+
+How to draw it:
+- crisp dark outlines along every edge
+- flat cel shading with two or three tones per surface
+- clean, readable roofs and facades with simple, regular window rows
+- warm stone and brick walls, slate-grey and terracotta roofs, soft warm-grey paving
+- a slightly muted, natural colour palette, not oversaturated
+- greenery only where the image already shows plants: give existing bare trees full, rounded summer leaves; leave open paved areas open
+- soft, even daylight with light shading; only short, faint shadows, never long or dark ones
+- replace photographic noise, blur and smeared textures with clean illustrated surfaces; simplify tiny clutter
+- no text, labels or logos

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tiny aachen — 3D mesh viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e9e4d8; font: 13px/1.4 system-ui, sans-serif; }
+  #hud { position: fixed; left: 10px; top: 10px; background: rgba(255,255,255,.85); padding: 8px 10px; border-radius: 6px; }
+  #hud kbd { background: #eee; border: 1px solid #ccc; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  #credit { position: fixed; right: 8px; bottom: 6px; font-size: 11px; color: #444; background: rgba(255,255,255,.7); padding: 2px 6px; border-radius: 4px; }
+  body.clean #hud, body.clean #credit { display: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="hud">
+  <b>Aachen Altstadt</b> — <span id="status">loading…</span><br>
+  drag: pan · wheel: zoom · <kbd>R</kbd> rotate on/off · <kbd>B</kbd> AOI box · <kbd>H</kbd> hide UI<br>
+  <span id="view"></span>
+</div>
+<div id="credit">3D-Mesh NW © Geobasis NRW (dl-de/by-2-0)</div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MapControls } from "three/addons/controls/MapControls.js";
+
+const params = new URLSearchParams(location.search);
+const num = (k, d) => (params.has(k) ? parseFloat(params.get(k)) : d);
+if (params.has("clean")) document.body.classList.add("clean");
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(params.has("clean") ? 1 : devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(params.get("bg") || "#e9e4d8");
+
+// Orthographic "isometric" camera. View width in metres controls zoom.
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -5000, 5000);
+const view = {
+  heading: num("heading", 345),  // degrees, compass direction the camera looks toward (0 = north); 345 = tiny.london
+  pitch: num("pitch", 45),       // degrees below horizon (35.264 = true isometric, 30 = "game" iso)
+  width: num("width", 1100),     // metres visible horizontally
+  x: num("x", 0), z: num("z", 0), // target in local metres (x = east, z = -north)
+  y: num("y", 20),               // target height above base_height (street level ≈ 20 m)
+  ox: num("ox", 0), oy: num("oy", 0) // frustum offset in metres on the image plane (grid shots, fixed camera)
+};
+
+const controls = new MapControls(cam, renderer.domElement);
+controls.enableRotate = false;
+controls.screenSpacePanning = true;
+controls.zoomToCursor = true;
+
+function applyView() {
+  const h = THREE.MathUtils.degToRad(view.heading), p = THREE.MathUtils.degToRad(view.pitch);
+  // camera sits opposite to its looking direction
+  const dir = new THREE.Vector3(Math.sin(h) * Math.cos(p), -Math.sin(p), -Math.cos(h) * Math.cos(p));
+  const target = new THREE.Vector3(view.x, view.y, view.z);
+  cam.position.copy(target).addScaledVector(dir, -2000);
+  cam.up.set(0, 1, 0);
+  cam.lookAt(target);
+  controls.target.copy(target);
+  cam.zoom = 1;
+  resize();
+}
+function resize() {
+  const aspect = innerWidth / innerHeight;
+  const w = view.width / 2;
+  Object.assign(cam, { left: -w + view.ox, right: w + view.ox, top: w / aspect + view.oy, bottom: -w / aspect + view.oy });
+  cam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener("resize", resize);
+applyView();
+
+// AOI outline
+let aoiBox;
+const manifest = await (await fetch("tiles/manifest.json")).json();
+{
+  const [x0, y0, x1, y1] = manifest.bbox_utm, [cx, cy] = manifest.center_utm;
+  const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]].map(([x, y]) => new THREE.Vector3(x - cx, 20, -(y - cy)));
+  aoiBox = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff2200, depthTest: false }));
+  aoiBox.visible = params.has("box");
+  // ?clip: cut the mesh to the AOI with four vertical planes (clean map edges)
+  if (params.has("clip")) {
+    const zA = -(y1 - cy), zB = -(y0 - cy);
+    renderer.clippingPlanes = [
+      new THREE.Plane(new THREE.Vector3(1, 0, 0), -(x0 - cx)), new THREE.Plane(new THREE.Vector3(-1, 0, 0), x1 - cx),
+      new THREE.Plane(new THREE.Vector3(0, 0, 1), -zA), new THREE.Plane(new THREE.Vector3(0, 0, -1), zB),
+    ];
+  }
+  aoiBox.renderOrder = 10;
+  scene.add(aoiBox);
+}
+
+// Load tiles with limited concurrency
+const loader = new GLTFLoader();
+const status = document.getElementById("status");
+let loaded = 0;
+const queue = manifest.tiles.slice();
+async function worker() {
+  while (queue.length) {
+    const t = queue.shift();
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      try {
+        const g = await loader.loadAsync("tiles/" + t.file);
+        g.scene.traverse((o) => { if (o.isMesh) o.material.side = THREE.DoubleSide; });
+        scene.add(g.scene);
+        break;
+      } catch (e) {
+        if (attempt === 4) { console.error("failed", t.file, e); window.__failedTiles = (window.__failedTiles || 0) + 1; }
+        else await new Promise((r) => setTimeout(r, 250 * attempt));
+      }
+    }
+    loaded++;
+    status.textContent = `${loaded}/${manifest.tiles.length} tiles`;
+  }
+}
+await Promise.all(Array.from({ length: 8 }, worker));
+status.textContent = `${manifest.tiles.length} tiles loaded`;
+window.__tilesLoaded = true;
+
+// Hooks for the screenshot script (Playwright): set view and wait a frame.
+window.setView = (v) => { Object.assign(view, v); applyView(); renderer.render(scene, cam); return true; };
+window.getView = () => ({ ...view, x: controls.target.x, z: controls.target.z, width: view.width / cam.zoom });
+
+addEventListener("keydown", (e) => {
+  if (e.key === "r") controls.enableRotate = !controls.enableRotate;
+  if (e.key === "b") aoiBox.visible = !aoiBox.visible;
+  if (e.key === "h") document.body.classList.toggle("clean");
+});
+
+const viewEl = document.getElementById("view");
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, cam);
+  const v = window.getView();
+  viewEl.textContent = `center x=${v.x.toFixed(0)} z=${v.z.toFixed(0)} m · width ${v.width.toFixed(0)} m · heading ${view.heading}° pitch ${view.pitch}°`;
+});
+</script>
+</body>
+</html>

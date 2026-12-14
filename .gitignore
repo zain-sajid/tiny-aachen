@@ -1,0 +1,11 @@
+# secrets
+.env
+# local tooling
+.venv/
+__pycache__/
+.DS_Store
+# large / regenerable data (see README to rebuild)
+data/
+web/tiles/
+renders/
+art/

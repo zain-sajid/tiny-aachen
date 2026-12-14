@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tiny aachen — the Altstadt in tiny pixels</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A zoomable isometric pixel-art map of the Aachen Altstadt.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="icon" id="favicon">
+<style>
+  :root {
+    --paper: #f3ecdc; --paper-2: #e6dcc6; --card: #fffaf0;
+    --ink: #2b2622; --gold: #e2a93b; --gold-dark: #b47a1f; --red: #c2412d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink);
+    font: 16px/1.35 "Pixelify Sans", system-ui, sans-serif;
+    background: radial-gradient(ellipse at 50% 45%, var(--paper) 55%, var(--paper-2) 100%); }
+  #map { position: fixed; inset: 0; }
+
+  .pixel-box { background: var(--card); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+
+  #logo { position: fixed; left: 16px; top: 16px; display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px 10px 12px; user-select: none; }
+  #logo svg { width: 45px; height: 33px; image-rendering: pixelated; }
+  #logo .word { font: 700 22px/1 "Silkscreen", monospace; letter-spacing: 1px; }
+  #logo .word span { color: var(--red); }
+  #logo .sub { font-size: 13px; color: #6b6158; margin-top: 4px; }
+
+  #controls { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+  #controls button { width: 44px; height: 44px; padding: 0; cursor: pointer; color: var(--ink);
+    font: 700 22px/1 "Silkscreen", monospace; }
+  #controls button:hover { background: #fff1cf; }
+  #controls button:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+
+  #info { position: fixed; right: 76px; bottom: 16px; width: min(380px, calc(100vw - 100px)); padding: 16px 18px;
+    display: none; font-size: 15px; }
+  #info.open { display: block; }
+  #info h2 { margin: 0 0 8px; font: 700 16px/1.2 "Silkscreen", monospace; }
+  #info p { margin: 0 0 10px; }
+  #info a { color: var(--red); }
+  #info .small { font-size: 13px; color: #6b6158; margin: 0; }
+  @media (max-width: 520px) { #logo .sub { display: none; } #logo .word { font-size: 18px; } }
+</style>
+<script src="vendor/openseadragon.min.js"></script>
+<script src="aachen.js"></script>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="logo" class="pixel-box">
+  <svg id="crown" viewBox="0 0 15 11" shape-rendering="crispEdges" aria-hidden="true"></svg>
+  <div><div class="word">TINY <span>AACHEN</span></div><div class="sub">the Altstadt in tiny pixels</div></div>
+</div>
+
+<div id="controls">
+  <button class="pixel-box" id="zin" title="Zoom in" aria-label="Zoom in">+</button>
+  <button class="pixel-box" id="zout" title="Zoom out" aria-label="Zoom out">−</button>
+  <button class="pixel-box" id="infobtn" title="About this map" aria-label="About this map" aria-expanded="false">?</button>
+</div>
+
+<div id="info" class="pixel-box" role="dialog" aria-label="About this map">
+  <h2>About</h2>
+  <p>An isometric pixel-art map of the Aachen Altstadt, redrawn tile by tile from a 3D model of the city
+     made from aerial photos.</p>
+  <h2>Credits</h2>
+  <p>3D data: 3D-Mesh NW © <a href="https://www.bezreg-koeln.nrw.de/geobasis-nrw" target="_blank" rel="noopener">Geobasis NRW</a>,
+     <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">Datenlizenz Deutschland – Namensnennung 2.0</a>.
+     Redrawn with OpenAI GPT Image.</p>
+  <p>Inspired by <a href="https://tiny.london" target="_blank" rel="noopener">tiny.london</a>,
+     <a href="https://isometric.nyc" target="_blank" rel="noopener">isometric.nyc</a>,
+     <a href="https://basel.isomap.app" target="_blank" rel="noopener">basel.isomap.app</a> and
+     <a href="https://pixelberlin.com" target="_blank" rel="noopener">pixelberlin.com</a>.</p>
+  <p class="small">Fonts: Silkscreen &amp; Pixelify Sans (SIL OFL). Viewer: OpenSeadragon.</p>
+</div>
+
+<script>
+  // Pixel crown logo (Aachen: Charlemagne's city, where German kings were crowned). k ink, g gold, r red.
+  const CROWN = [
+    ".k.....k.....k.",
+    "kgk...kgk...kgk",
+    "kgk...kgk...kgk",
+    "kggk.kgggk.kggk",
+    "kgggkgggggkgggk",
+    "kgggggggggggggk",
+    "kkkkkkkkkkkkkkk",
+    "kggrggrgrggrggk",
+    "kgggggggggggggk",
+    "kkkkkkkkkkkkkkk",
+  ];
+  const COLORS = { k: "#2b2622", g: "#e2a93b", r: "#c2412d" };
+  const rects = CROWN.flatMap((row, y) => [...row].map((c, x) =>
+    COLORS[c] ? `<rect x="${x}" y="${y + 1}" width="1" height="1" fill="${COLORS[c]}"/>` : "")).join("");
+  document.getElementById("crown").innerHTML = rects;
+  document.getElementById("favicon").href = "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -2 15 15" shape-rendering="crispEdges">${rects}</svg>`);
+
+  const viewer = window.__v = OpenSeadragon({
+    id: "map",
+    tileSources: window.DZI,       // from aachen.js (works on http:// and file://)
+    drawer: "canvas",
+    imageSmoothingEnabled: true,    // smooth resampling: the art is an illustration, not blocky pixel art
+    maxZoomPixelRatio: 2,
+    visibilityRatio: 0.6,
+    constrainDuringPan: true,
+    showNavigationControl: false,
+    gestureSettingsMouse: { clickToZoom: false },
+  });
+
+  // ask the browser for its high-quality resampler (default "low" aliases when tiles are shrunk)
+  viewer.addHandler("update-viewport", () => {
+    const ctx = viewer.drawer.context;
+    if (ctx && ctx.imageSmoothingQuality !== "high") ctx.imageSmoothingQuality = "high";
+  });
+
+  const info = document.getElementById("info"), infobtn = document.getElementById("infobtn");
+  const toggleInfo = (open = !info.classList.contains("open")) => {
+    info.classList.toggle("open", open); infobtn.setAttribute("aria-expanded", open);
+  };
+  infobtn.onclick = () => toggleInfo();
+  document.getElementById("zin").onclick = () => viewer.viewport.zoomBy(1.6);
+  document.getElementById("zout").onclick = () => viewer.viewport.zoomBy(1 / 1.6);
+  addEventListener("keydown", (e) => {
+    if (e.key === "?") toggleInfo();
+    if (e.key === "Escape") toggleInfo(false);
+  });
+  viewer.addHandler("canvas-press", () => toggleInfo(false));
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+{
+  "name": "Aachen Altstadt",
+  "crs": "EPSG:25832",
+  "center_utm": [
+    294450,
+    5628900
+  ],
+  "bbox_utm": [
+    293950,
+    5628400,
+    294950,
+    5629400
+  ],
+  "corners_wgs84_lonlat": {
+    "sw": [
+      6.077669,
+      50.770715
+    ],
+    "se": [
+      6.091832,
+      50.771069
+    ],
+    "ne": [
+      6.091274,
+      50.78005
+    ],
+    "nw": [
+      6.077108,
+      50.779696
+    ]
+  },
+  "source": "https://www.opengeodata.nrw.de/produkte/geobasis/lusat/akt/3dmesh/3dmesh/Mesh_AC1443T12_nw_2025.slpk",
+  "attribution": "3D-Mesh NW \u00a9 Geobasis NRW, dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)"
+}
