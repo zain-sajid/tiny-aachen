@@ -1,20 +1,29 @@
 """Cut a big image into a Deep Zoom (DZI) tile pyramid for OpenSeadragon (no libvips needed).
 
-usage: make_dzi.py IN.png OUT_DIR/NAME   -> OUT_DIR/NAME.dzi + OUT_DIR/NAME_files/<level>/<col>_<row>.webp
+usage: make_dzi.py IN.png OUT_DIR/NAME [--bg "#f3ecdc"]
+       -> OUT_DIR/NAME.dzi (+ .js) + OUT_DIR/NAME_files/<level>/<col>_<row>.webp
+
+Transparent input (faded edges) is flattened onto --bg: OpenSeadragon draws a coarser level under
+each tile while loading/zooming, and semi-transparent tiles add up there (border blinks, hairlines).
+Opaque tiles avoid that; the page background must use the same colour.
 """
 import math
 import os
 import shutil
-import sys
+import argparse
 
 from PIL import Image
 
 TILE, OVERLAP, FMT, QUALITY = 254, 1, "webp", 90
 
 
-def main(src, dst):
+def main(src, dst, bg):
     im = Image.open(src)
-    im = im.convert("RGBA" if "A" in im.getbands() else "RGB")  # keep transparency (faded edges)
+    if "A" in im.getbands():
+        flat = Image.new("RGBA", im.size, bg)
+        flat.alpha_composite(im.convert("RGBA"))
+        im = flat
+    im = im.convert("RGB")
     W, H = im.size
     files = dst + "_files"
     if os.path.exists(files):
@@ -45,4 +54,8 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    ap = argparse.ArgumentParser()
+    ap.add_argument("src"); ap.add_argument("dst")
+    ap.add_argument("--bg", default="#f3ecdc", help="page background colour to flatten transparency onto")
+    a = ap.parse_args()
+    main(a.src, a.dst, a.bg)

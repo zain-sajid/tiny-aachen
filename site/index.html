@@ -15,8 +15,11 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink);
     font: 16px/1.35 "Pixelify Sans", system-ui, sans-serif;
-    background: radial-gradient(ellipse at 50% 45%, var(--paper) 55%, var(--paper-2) 100%); }
+    background: var(--paper); }   /* must equal make_dzi.py --bg: tiles are opaque */
   #map { position: fixed; inset: 0; }
+  /* vignette sits above the map (clicks pass through), so map and page darken together */
+  #vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, rgba(230,220,198,0) 55%, rgba(230,220,198,.85) 100%); }
 
   .pixel-box { background: var(--card); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
 
@@ -51,6 +54,7 @@
 </head>
 <body>
 <div id="map"></div>
+<div id="vignette"></div>
 
 <div id="logo" class="pixel-box">
   <svg id="crown" viewBox="0 0 15 11" shape-rendering="crispEdges" aria-hidden="true"></svg>
